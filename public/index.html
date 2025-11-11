@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CRDT Collaborative Text Editor</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f5f5f5;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+    }
+
+    .header-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .user-info {
+      background: #e3f2fd;
+      padding: 8px 15px;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    .status {
+      padding: 8px 15px;
+      background: #e8f5e9;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    .status.syncing {
+      background: #fff3cd;
+    }
+
+    .status.error {
+      background: #ffebee;
+    }
+
+    .editor-container {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      min-height: 500px;
+    }
+
+    .editor-toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #eee;
+      flex-wrap: wrap;
+    }
+
+    .editor-toolbar button {
+      padding: 8px 16px;
+      background: #2196F3;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .editor-toolbar button:hover {
+      background: #1976D2;
+    }
+
+    .editor-toolbar button.secondary {
+      background: #757575;
+    }
+
+    .editor-toolbar button.secondary:hover {
+      background: #616161;
+    }
+
+    .editor-toolbar button.danger {
+      background: #f44336;
+    }
+
+    .editor-toolbar button.danger:hover {
+      background: #d32f2f;
+    }
+
+    #editor {
+      width: 100%;
+      min-height: 400px;
+      padding: 15px;
+      border: 2px solid #e0e0e0;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-size: 16px;
+      line-height: 1.6;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #editor:focus {
+      border-color: #2196F3;
+    }
+
+    .stats {
+      margin-top: 15px;
+      padding-top: 15px;
+      border-top: 1px solid #eee;
+      display: flex;
+      gap: 30px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      color: #666;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-label {
+      font-weight: 600;
+    }
+
+    .info-section {
+      margin-top: 20px;
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .info-section h3 {
+      margin-bottom: 10px;
+      color: #333;
+      font-size: 16px;
+    }
+
+    .info-section p {
+      color: #666;
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+
+    .info-section ul {
+      margin-left: 20px;
+      color: #666;
+      line-height: 1.8;
+    }
+
+    .debug {
+      margin-top: 20px;
+      background: #263238;
+      color: #aed581;
+      padding: 15px;
+      border-radius: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .debug-title {
+      color: #80deea;
+      margin-bottom: 10px;
+      font-weight: bold;
+    }
+
+    .debug-entry {
+      margin-bottom: 5px;
+      padding: 4px 0;
+      border-bottom: 1px solid #37474f;
+    }
+  </style>
+
+    <script>
+
+
+    </script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>✍️ CRDT Collaborative Text Editor</h1>
+      <div class="header-info">
+        <div class="user-info">
+          Your ID: <strong id="userId"></strong>
+        </div>
+        <div class="status" id="status">Connecting...</div>
+      </div>
+    </header>
+
+    <div class="editor-container">
+      <div class="editor-toolbar">
+        <button onclick="insertSampleText()">Insert Sample Text</button>
+        <button onclick="clearEditor()" class="danger">Clear</button>
+        <button class="secondary" onclick="toggleDebug()">Toggle Debug</button>
+        <button class="secondary" onclick="resetServer()">Reset Server</button>
+      </div>
+
+      <textarea
+        id="editor"
+        placeholder="Start typing... (Open in multiple windows to see collaboration!)"
+      ></textarea>
+
+      <div class="stats">
+        <div class="stat-item">
+          <span class="stat-label">Characters:</span>
+          <span id="charCount">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Words:</span>
+          <span id="wordCount">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">CRDT Nodes:</span>
+          <span id="nodeCount">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Pending Ops:</span>
+          <span id="pendingCount">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-section">
+      <h3>🎯 How to Test Collaboration</h3>
+      <ul>
+        <li><strong>Step 1:</strong> Open this page in multiple browser windows (side by side)</li>
+        <li><strong>Step 2:</strong> Type in one window, watch it appear in others (1 second delay)</li>
+        <li><strong>Step 3:</strong> Try typing in both windows at the same time - no conflicts!</li>
+        <li><strong>Step 4:</strong> Insert text in the middle of a word from both windows simultaneously</li>
+        <li><strong>Step 5:</strong> Enable debug mode to see CRDT operations in real-time</li>
+      </ul>
+    </div>
+
+    <div class="debug" id="debug" style="display: none;">
+      <div class="debug-title">Debug Log (Last 20 operations)</div>
+      <div id="debugLog"></div>
+    </div>
+  </div>
+
+
+  <script id="script-element"></script>
+
+    <script>
+        // Best practice: get the element reference first.
+        const scriptElement = document.getElementById("script-element");
+
+        // The logic to set the source with a cache-busting timestamp.
+        // It's crucial that this inline script comes *after* the element
+        // with the ID 'script-element' in the HTML.
+        if (scriptElement) {
+            scriptElement.src = "editor.js?t=" + new Date().getTime();
+        }
+    </script>
+</body>
+</html>
